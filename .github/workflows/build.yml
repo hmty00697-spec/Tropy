@@ -1,3 +1,4 @@
+
 name: MAHDI TROPHY Build
 
 on:
@@ -8,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -40,7 +42,7 @@ jobs:
           python3 - <<'PY'
           import base64
           from pathlib import Path
-          # Minimal placeholder PNG icon for the first packaging test.
+
           png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII='
           Path('sce_sys').mkdir(exist_ok=True)
           Path('sce_sys/icon0.png').write_bytes(base64.b64decode(png))
@@ -48,30 +50,36 @@ jobs:
 
           docker run --rm --user root -v "$GITHUB_WORKSPACE:/workspace" -w /workspace openorbisofficial/toolchain:latest bash -lc '
             set -e
+
             SDK=/lib/OpenOrbisSDK
             BIN="$SDK/bin/linux"
+
             mkdir -p "$BIN"
             cp /workspace/create-fself "$BIN/create-fself"
             cp /workspace/create-gp4 "$BIN/create-gp4"
             cp /workspace/pkgtool/PkgTool.Core "$BIN/PkgTool.Core"
+
             chmod +x "$BIN/create-fself" "$BIN/create-gp4" "$BIN/PkgTool.Core"
             export PATH="$BIN:$PATH"
 
             make
+
+            CONTENT_ID="IV0000-MHTR00001_00-MAHDITROPHY000000"
 
             PkgTool.Core sfo_new sce_sys/param.sfo
             PkgTool.Core sfo_setentry --type Integer --maxsize 4 --value 1 sce_sys/param.sfo APP_TYPE
             PkgTool.Core sfo_setentry --type Utf8 --maxsize 8 --value 1.00 sce_sys/param.sfo APP_VER
             PkgTool.Core sfo_setentry --type Integer --maxsize 4 --value 0 sce_sys/param.sfo ATTRIBUTE
             PkgTool.Core sfo_setentry --type Utf8 --maxsize 4 --value gd sce_sys/param.sfo CATEGORY
-            PkgTool.Core sfo_setentry --type Utf8 --maxsize 48 --value IV0000-MHTR00001_00-MAHDITROPHY000000 sce_sys/param.sfo CONTENT_ID
+            PkgTool.Core sfo_setentry --type Utf8 --maxsize 48 --value "$CONTENT_ID" sce_sys/param.sfo CONTENT_ID
             PkgTool.Core sfo_setentry --type Integer --maxsize 4 --value 0 sce_sys/param.sfo DOWNLOAD_DATA_SIZE
             PkgTool.Core sfo_setentry --type Integer --maxsize 4 --value 0 sce_sys/param.sfo SYSTEM_VER
             PkgTool.Core sfo_setentry --type Utf8 --maxsize 128 --value "MAHDI TROPHY" sce_sys/param.sfo TITLE
             PkgTool.Core sfo_setentry --type Utf8 --maxsize 12 --value MHTR00001 sce_sys/param.sfo TITLE_ID
             PkgTool.Core sfo_setentry --type Utf8 --maxsize 8 --value 1.00 sce_sys/param.sfo VERSION
 
-            create-gp4 -out=pkg.gp4 --content-id=IV0000-MHTR00001_00-MAHDITROPHY000000 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
+            create-gp4 -out=pkg.gp4 --content-id="$CONTENT_ID" --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
+
             PkgTool.Core pkg_build pkg.gp4 .
             ls -lh *.pkg
           '
