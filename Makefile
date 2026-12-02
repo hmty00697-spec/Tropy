@@ -5,10 +5,11 @@ LD := ld.lld
 
 TARGET := eboot.bin
 BUILD := build
+COMMON := $(TOOLCHAIN)/samples/_common
 
-CXXFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1
+CXXFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1 -I$(COMMON)
 
-LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TOOLCHAIN)/lib -lc -lkernel -lc++ $(TOOLCHAIN)/lib/crt1.o
+LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TOOLCHAIN)/lib -lc -lkernel -lc++ -lSceVideoOut $(TOOLCHAIN)/lib/crt1.o
 
 all: $(TARGET)
 
@@ -18,7 +19,10 @@ $(BUILD):
 $(BUILD)/main.o: main.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
-$(TARGET): $(BUILD)/main.o
+$(BUILD)/graphics.o: $(COMMON)/graphics.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ $<
+
+$(TARGET): $(BUILD)/main.o $(BUILD)/graphics.o
 	$(LD) $^ -o $(BUILD)/game.elf $(LDFLAGS)
 	$(TOOLCHAIN)/bin/linux/create-fself -in=$(BUILD)/game.elf -out=$(BUILD)/game.oelf --eboot "$(TARGET)" --paid 0x3800000000000011
 
