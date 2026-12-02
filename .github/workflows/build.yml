@@ -53,6 +53,9 @@ jobs:
 
             SDK=/lib/OpenOrbisSDK
             BIN="$SDK/bin/linux"
+            CONTENT_ID="IV0000-MHTR00001_00-MAHDITROPHY00000"
+
+            test "${#CONTENT_ID}" -eq 36
 
             mkdir -p "$BIN"
             cp /workspace/create-fself "$BIN/create-fself"
@@ -63,8 +66,6 @@ jobs:
             export PATH="$BIN:$PATH"
 
             make
-
-            CONTENT_ID="IV0000-MHTR00001_00-MAHDITROPHY000000"
 
             PkgTool.Core sfo_new sce_sys/param.sfo
             PkgTool.Core sfo_setentry --type Integer --maxsize 4 --value 1 sce_sys/param.sfo APP_TYPE
