@@ -77,6 +77,14 @@ jobs:
             test "${#CONTENT_ID}" -eq 36
 
             mkdir -p "$BIN"
+            mkdir -p sce_module
+
+            cp "$SDK/bin/data/modules/libc.prx" sce_module/
+            cp "$SDK/bin/data/modules/libSceFios2.prx" sce_module/
+
+            test -s sce_module/libc.prx
+            test -s sce_module/libSceFios2.prx
+
             cp /workspace/create-fself "$BIN/create-fself"
             cp /workspace/create-gp4 "$BIN/create-gp4"
             cp /workspace/pkgtool/PkgTool.Core "$BIN/PkgTool.Core"
@@ -87,7 +95,6 @@ jobs:
             make
 
             test -s eboot.bin
-            echo "EBOOT created successfully"
 
             PkgTool.Core sfo_new sce_sys/param.sfo
             PkgTool.Core sfo_setentry --type Integer --maxsize 4 --value 1 sce_sys/param.sfo APP_TYPE
@@ -101,7 +108,7 @@ jobs:
             PkgTool.Core sfo_setentry --type Utf8 --maxsize 12 --value MHTR00001 sce_sys/param.sfo TITLE_ID
             PkgTool.Core sfo_setentry --type Utf8 --maxsize 8 --value 1.00 sce_sys/param.sfo VERSION
 
-            create-gp4 -out=pkg.gp4 --content-id="$CONTENT_ID" --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
+            create-gp4 -out=pkg.gp4 --content-id="$CONTENT_ID" --files "eboot.bin sce_module/libc.prx sce_module/libSceFios2.prx sce_sys/param.sfo sce_sys/icon0.png"
 
             PkgTool.Core pkg_build pkg.gp4 .
             ls -lh *.pkg
