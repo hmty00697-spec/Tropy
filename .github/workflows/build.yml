@@ -87,7 +87,7 @@ jobs:
             make
 
             test -s eboot.bin
-            file eboot.bin
+            echo "EBOOT created successfully"
 
             PkgTool.Core sfo_new sce_sys/param.sfo
             PkgTool.Core sfo_setentry --type Integer --maxsize 4 --value 1 sce_sys/param.sfo APP_TYPE
