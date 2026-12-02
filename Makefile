@@ -5,9 +5,8 @@ LD := ld.lld
 
 TARGET := eboot.bin
 BUILD := build
-COMMON := $(TOOLCHAIN)/samples/_common
 
-CXXFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1 -I$(COMMON)
+CXXFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1
 
 LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TOOLCHAIN)/lib -lc -lkernel -lc++ -lSceVideoOut $(TOOLCHAIN)/lib/crt1.o
 
@@ -16,11 +15,11 @@ all: $(TARGET)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/main.o: main.cpp | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ $<
+$(BUILD)/main.o: main.cpp graphics.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ main.cpp
 
-$(BUILD)/graphics.o: $(COMMON)/graphics.cpp | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ $<
+$(BUILD)/graphics.o: graphics.cpp graphics.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ graphics.cpp
 
 $(TARGET): $(BUILD)/main.o $(BUILD)/graphics.o
 	$(LD) $^ -o $(BUILD)/game.elf $(LDFLAGS)
