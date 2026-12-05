@@ -5,6 +5,7 @@
 #include <string.h>
 #include <fcntl.h>
 #include <unistd.h>
+
 #include <orbis/SaveData.h>
 #include <orbis/UserService.h>
 
@@ -25,6 +26,7 @@ static bool MountSave(
         return false;
 
     OrbisSaveDataDirName dirName = {};
+
     strncpy(
         dirName.data,
         SAVE_DIRECTORY,
@@ -32,6 +34,7 @@ static bool MountSave(
     );
 
     OrbisSaveDataMount2 mount = {};
+
     mount.userId = userID;
     mount.dirName = &dirName;
     mount.blocks = ORBIS_SAVE_DATA_BLOCKS_MIN2;
@@ -70,20 +73,20 @@ static bool GetSavePath(
     size_t pathSize
 )
 {
-    if (result->mountPathName[0] == '\0')
+    if (!result || result->mountPathName[0] == '\0')
         return false;
 
-    if (result->mountPathName[0] == '/')
-    {
-        snprintf(
-            path,
-            pathSize,
-            "%s/%s",
-            result->mountPathName,
-            SAVE_FILENAME
-        );
-    }
-    else
+    snprintf(
+        path,
+        pathSize,
+        "%s/%s",
+        result->mountPathName[0] == '/'
+            ? result->mountPathName
+            : "/",
+        SAVE_FILENAME
+    );
+
+    if (result->mountPathName[0] != '/')
     {
         snprintf(
             path,
@@ -121,8 +124,7 @@ bool ProgressLoad(GameProgress* progress)
     if (!MountSave(&result, &point))
         return false;
 
-    char path[128];
-
+    char path[128] = {};
     bool success = false;
 
     if (GetSavePath(&result, path, sizeof(path)))
@@ -132,17 +134,26 @@ bool ProgressLoad(GameProgress* progress)
         if (fd >= 0)
         {
             GameProgress loaded = {};
+            ssize_t total = 0;
 
-            ssize_t bytes = read(
-                fd,
-                &loaded,
-                sizeof(loaded)
-            );
+            while (total < (ssize_t)sizeof(loaded))
+            {
+                ssize_t bytes = read(
+                    fd,
+                    ((char*)&loaded) + total,
+                    sizeof(loaded) - total
+                );
+
+                if (bytes <= 0)
+                    break;
+
+                total += bytes;
+            }
 
             close(fd);
 
             if (
-                bytes == sizeof(loaded) &&
+                total == (ssize_t)sizeof(loaded) &&
                 loaded.magic == SAVE_MAGIC &&
                 loaded.version == SAVE_VERSION
             )
@@ -154,7 +165,6 @@ bool ProgressLoad(GameProgress* progress)
     }
 
     UnmountSave(&point);
-
     return success;
 }
 
@@ -174,8 +184,7 @@ bool ProgressSave(const GameProgress* progress)
     if (!MountSave(&result, &point))
         return false;
 
-    char path[128];
-
+    char path[128] = {};
     bool success = false;
 
     if (GetSavePath(&result, path, sizeof(path)))
@@ -188,20 +197,31 @@ bool ProgressSave(const GameProgress* progress)
 
         if (fd >= 0)
         {
-            ssize_t bytes = write(
-                fd,
-                &data,
-                sizeof(data)
-            );
+            ssize_t total = 0;
 
-            success = (bytes == sizeof(data));
+            while (total < (ssize_t)sizeof(data))
+            {
+                ssize_t bytes = write(
+                    fd,
+                    ((const char*)&data) + total,
+                    sizeof(data) - total
+                );
 
-            fsync(fd);
+                if (bytes <= 0)
+                    break;
+
+                total += bytes;
+            }
+
+            success = (total == (ssize_t)sizeof(data));
+
+            if (success)
+                fsync(fd);
+
             close(fd);
         }
     }
 
     UnmountSave(&point);
-
     return success;
 }
