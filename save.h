@@ -5,13 +5,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// Save file version
-#define SAVE_VERSION 1
-
-// Save file identifier
+#define SAVE_VERSION 2
 #define SAVE_MAGIC 0x4D485450
 
-// Game progress data
 struct GameProgress
 {
     uint32_t magic;
@@ -21,15 +17,13 @@ struct GameProgress
 
     uint32_t trophiesUnlocked;
     uint32_t specialTrophyUnlocked;
+
+    uint32_t totalGamesOpened;
+    uint32_t reserved;
 };
 
-// Load saved game progress
 bool ProgressLoad(GameProgress* progress);
-
-// Save current game progress
 bool ProgressSave(const GameProgress* progress);
-
-// Reset game progress
 void ProgressReset(GameProgress* progress);
 
 #endif
