@@ -2,10 +2,12 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <unistd.h>
+
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
 
 #include "graphics.h"
+#include "save.h"
 
 #define SCREEN_WIDTH 1920
 #define SCREEN_HEIGHT 1080
@@ -178,6 +180,7 @@ static void drawNumber(
 static void drawScreen(
     Scene2D* scene,
     uint64_t clicks,
+    uint32_t trophies,
     bool controllerReady
 )
 {
@@ -235,7 +238,20 @@ int main()
 
     scene->SetActiveFrameBuffer(0);
 
-    uint64_t clicks = 0;
+    // Load saved progress
+    GameProgress progress = {};
+
+    if (!ProgressLoad(&progress))
+    {
+        ProgressReset(&progress);
+        printf("No previous save found.\n");
+    }
+    else
+    {
+        printf("Progress loaded.\n");
+    }
+
+    uint64_t clicks = progress.clicks;
 
     bool controllerReady = false;
     bool previousCross = false;
@@ -281,7 +297,34 @@ int main()
                     (padData.buttons & ORBIS_PAD_BUTTON_CROSS) != 0;
 
                 if (currentCross && !previousCross)
+                {
                     clicks++;
+
+                    progress.clicks = clicks;
+
+                    uint32_t newTrophies =
+                        (clicks / 50 > 100)
+                        ? 100
+                        : (uint32_t)(clicks / 50);
+
+                    bool trophyChanged =
+                        newTrophies != progress.trophiesUnlocked;
+
+                    progress.trophiesUnlocked = newTrophies;
+
+                    progress.specialTrophyUnlocked =
+                        (clicks >= 1000) ? 1 : 0;
+
+                    // Save every 10 clicks or when a trophy is unlocked
+                    if ((clicks % 10 == 0) || trophyChanged)
+                    {
+                        if (ProgressSave(&progress))
+                            printf("Progress saved: %llu\n",
+                                (unsigned long long)clicks);
+                        else
+                            printf("Save failed!\n");
+                    }
+                }
 
                 previousCross = currentCross;
                 controllerReady = true;
@@ -293,7 +336,12 @@ int main()
             }
         }
 
-        drawScreen(scene, clicks, controllerReady);
+        drawScreen(
+            scene,
+            clicks,
+            progress.trophiesUnlocked,
+            controllerReady
+        );
 
         scene->SubmitFlip(frameID);
         scene->FrameWait(frameID);
