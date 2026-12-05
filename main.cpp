@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <unistd.h>
+#include <orbis/Pad.h>
+#include <orbis/UserService.h>
 
 #include "graphics.h"
 
@@ -50,8 +52,14 @@ static const uint8_t* getGlyph(char c)
     }
 }
 
-static void drawText(Scene2D* scene, const char* text,
-                     int x, int y, int scale, Color color)
+static void drawText(
+    Scene2D* scene,
+    const char* text,
+    int x,
+    int y,
+    int scale,
+    Color color
+)
 {
     while (*text)
     {
@@ -82,43 +90,134 @@ static void drawText(Scene2D* scene, const char* text,
     }
 }
 
-static void drawScreen(Scene2D* scene)
+static void drawDigit(
+    Scene2D* scene,
+    int digit,
+    int x,
+    int y,
+    int scale,
+    Color color
+)
+{
+    static const uint8_t numbers[10][7] =
+    {
+        {14,17,19,21,25,17,14},
+        {4,12,4,4,4,4,14},
+        {14,17,1,2,4,8,31},
+        {30,1,1,14,1,1,30},
+        {2,6,10,18,31,2,2},
+        {31,16,16,30,1,1,30},
+        {14,16,16,30,17,17,14},
+        {31,1,2,4,8,8,8},
+        {14,17,17,14,17,17,14},
+        {14,17,17,15,1,1,14}
+    };
+
+    if (digit < 0 || digit > 9)
+        return;
+
+    for (int row = 0; row < 7; row++)
+    {
+        for (int col = 0; col < 5; col++)
+        {
+            if (numbers[digit][row] & (1 << (4 - col)))
+            {
+                scene->DrawRectangle(
+                    x + col * scale,
+                    y + row * scale,
+                    scale,
+                    scale,
+                    color
+                );
+            }
+        }
+    }
+}
+
+static void drawNumber(
+    Scene2D* scene,
+    uint64_t number,
+    int x,
+    int y,
+    int scale,
+    Color color
+)
+{
+    char buffer[32];
+
+    snprintf(
+        buffer,
+        sizeof(buffer),
+        "%llu",
+        (unsigned long long)number
+    );
+
+    int length = 0;
+
+    while (buffer[length])
+        length++;
+
+    int totalWidth = length * 6 * scale - scale;
+    x -= totalWidth / 2;
+
+    for (int i = 0; i < length; i++)
+    {
+        drawDigit(
+            scene,
+            buffer[i] - '0',
+            x,
+            y,
+            scale,
+            color
+        );
+
+        x += 6 * scale;
+    }
+}
+
+static void drawScreen(
+    Scene2D* scene,
+    uint64_t clicks,
+    bool controllerReady
+)
 {
     Color background = {12, 17, 35};
     Color panel = {24, 33, 59};
     Color gold = {245, 190, 65};
     Color white = {245, 245, 250};
     Color blue = {55, 110, 190};
+    Color green = {60, 200, 130};
+    Color red = {220, 75, 75};
 
     scene->FrameBufferFill(background);
 
-    // Main panel
     scene->DrawRectangle(310, 220, 1300, 640, panel);
 
-    // Gold decorations
     scene->DrawRectangle(310, 220, 1300, 8, gold);
     scene->DrawRectangle(310, 852, 1300, 8, gold);
     scene->DrawRectangle(310, 220, 8, 640, gold);
     scene->DrawRectangle(1602, 220, 8, 640, gold);
 
-    // Title
-    drawText(scene, "MAHDI", 690, 350, 12, white);
-    drawText(scene, "TROPHY", 690, 455, 12, gold);
+    drawText(scene, "MAHDI", 690, 300, 12, white);
+    drawText(scene, "TROPHY", 690, 405, 12, gold);
 
-    // Decorative button
-    scene->DrawRectangle(710, 650, 500, 90, blue);
-    scene->DrawRectangle(710, 650, 500, 5, gold);
-    scene->DrawRectangle(710, 735, 500, 5, gold);
+    drawNumber(scene, clicks, 960, 555, 10, white);
 
-    // Ready indicator
-    scene->DrawRectangle(925, 785, 70, 12, gold);
+    scene->DrawRectangle(710, 700, 500, 90, blue);
+    scene->DrawRectangle(710, 700, 500, 5, gold);
+    scene->DrawRectangle(710, 785, 500, 5, gold);
+
+    if (controllerReady)
+        scene->DrawRectangle(925, 815, 70, 12, green);
+    else
+        scene->DrawRectangle(925, 815, 70, 12, red);
 }
 
 int main()
 {
     setvbuf(stdout, NULL, _IONBF, 0);
 
-    printf("MAHDI TROPHY GRAPHICS TEST\n");
+    printf("MAHDI TROPHY STARTED\n");
 
     Scene2D* scene = new Scene2D(
         SCREEN_WIDTH,
@@ -136,11 +235,65 @@ int main()
 
     scene->SetActiveFrameBuffer(0);
 
+    uint64_t clicks = 0;
+
+    bool controllerReady = false;
+    bool previousCross = false;
+
+    int controllerHandle = -1;
+    int userID = -1;
+
+    if (sceUserServiceInitialize(NULL) >= 0)
+    {
+        if (sceUserServiceGetForegroundUser(&userID) < 0)
+            userID = -1;
+    }
+
+    if (scePadInit() >= 0 && userID >= 0)
+    {
+        controllerHandle = scePadOpen(
+            userID,
+            ORBIS_PAD_PORT_TYPE_STANDARD,
+            0,
+            NULL
+        );
+
+        if (controllerHandle >= 0)
+            controllerReady = true;
+    }
+
     int frameID = 0;
 
     for (;;)
     {
-        drawScreen(scene);
+        if (controllerHandle >= 0)
+        {
+            OrbisPadData padData = {};
+
+            int result = scePadReadState(
+                controllerHandle,
+                &padData
+            );
+
+            if (result > 0 && padData.connected)
+            {
+                bool currentCross =
+                    (padData.buttons & ORBIS_PAD_BUTTON_CROSS) != 0;
+
+                if (currentCross && !previousCross)
+                    clicks++;
+
+                previousCross = currentCross;
+                controllerReady = true;
+            }
+            else
+            {
+                controllerReady = false;
+                previousCross = false;
+            }
+        }
+
+        drawScreen(scene, clicks, controllerReady);
 
         scene->SubmitFlip(frameID);
         scene->FrameWait(frameID);
