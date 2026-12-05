@@ -15,7 +15,7 @@ all: $(TARGET)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/main.o: main.cpp graphics.h save.h | $(BUILD)
+$(BUILD)/main.o: main.cpp graphics.h save.h trophies.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ main.cpp
 
 $(BUILD)/graphics.o: graphics.cpp graphics.h | $(BUILD)
