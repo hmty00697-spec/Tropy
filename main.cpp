@@ -13,6 +13,8 @@
 #define SCREEN_HEIGHT 1080
 #define SCREEN_DEPTH 4
 
+// -------------------- FONT --------------------
+
 static const uint8_t* getGlyph(char c)
 {
     static const uint8_t A[7] = {14,17,17,31,17,17,17};
@@ -91,6 +93,8 @@ static void drawText(
         text++;
     }
 }
+
+// -------------------- NUMBERS --------------------
 
 static void drawDigit(
     Scene2D* scene,
@@ -177,6 +181,8 @@ static void drawNumber(
     }
 }
 
+// -------------------- SCREEN --------------------
+
 static void drawScreen(
     Scene2D* scene,
     uint64_t clicks,
@@ -216,12 +222,37 @@ static void drawScreen(
         scene->DrawRectangle(925, 815, 70, 12, red);
 }
 
+// -------------------- MAIN --------------------
+
 int main()
 {
     setvbuf(stdout, NULL, _IONBF, 0);
 
     printf("MAHDI TROPHY STARTED\n");
 
+    // Initialize user service before loading saved data
+    int userID = -1;
+
+    int userResult = sceUserServiceInitialize(NULL);
+
+    if (userResult < 0)
+    {
+        printf("User service initialization failed: %d\n",
+               userResult);
+
+        for (;;)
+            sleep(1);
+    }
+
+    if (sceUserServiceGetForegroundUser(&userID) < 0)
+    {
+        printf("Could not get foreground user.\n");
+
+        for (;;)
+            sleep(1);
+    }
+
+    // Initialize graphics
     Scene2D* scene = new Scene2D(
         SCREEN_WIDTH,
         SCREEN_HEIGHT,
@@ -253,19 +284,13 @@ int main()
 
     uint64_t clicks = progress.clicks;
 
+    // Initialize controller
     bool controllerReady = false;
     bool previousCross = false;
 
     int controllerHandle = -1;
-    int userID = -1;
 
-    if (sceUserServiceInitialize(NULL) >= 0)
-    {
-        if (sceUserServiceGetForegroundUser(&userID) < 0)
-            userID = -1;
-    }
-
-    if (scePadInit() >= 0 && userID >= 0)
+    if (scePadInit() >= 0)
     {
         controllerHandle = scePadOpen(
             userID,
@@ -280,6 +305,7 @@ int main()
 
     int frameID = 0;
 
+    // Main game loop
     for (;;)
     {
         if (controllerHandle >= 0)
@@ -296,6 +322,7 @@ int main()
                 bool currentCross =
                     (padData.buttons & ORBIS_PAD_BUTTON_CROSS) != 0;
 
+                // Count one click per button press
                 if (currentCross && !previousCross)
                 {
                     clicks++;
@@ -315,14 +342,20 @@ int main()
                     progress.specialTrophyUnlocked =
                         (clicks >= 1000) ? 1 : 0;
 
-                    // Save every 10 clicks or when a trophy is unlocked
+                    // Save every 10 clicks or when a trophy unlocks
                     if ((clicks % 10 == 0) || trophyChanged)
                     {
                         if (ProgressSave(&progress))
-                            printf("Progress saved: %llu\n",
-                                (unsigned long long)clicks);
+                        {
+                            printf(
+                                "Progress saved: %llu\n",
+                                (unsigned long long)clicks
+                            );
+                        }
                         else
+                        {
                             printf("Save failed!\n");
+                        }
                     }
                 }
 
